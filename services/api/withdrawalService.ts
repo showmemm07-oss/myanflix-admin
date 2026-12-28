@@ -44,6 +44,7 @@ interface BackendWithdrawal {
   hasBankScreenshot?: boolean;
   /** The linked bank_transactions row, when the backend joined it (admin list/detail only). */
   bankTransactionId?: string | null;
+  newCodeAfterResetAt?: string | null;
   createdAt: string;
   updatedAt: string;
   user?: { id: string; username: string; displayName: string | null; phone: string | null; email: string | null } | null;
@@ -83,6 +84,7 @@ function mapWithdrawal(w: BackendWithdrawal): Withdrawal {
     riskReasons: w.riskReasons ?? [],
     hasBankScreenshot: w.hasBankScreenshot ?? false,
     bankTransactionId: w.bankTransactionId ?? null,
+    newCodeAfterResetAt: w.newCodeAfterResetAt ?? null,
     createdAt: w.createdAt,
     updatedAt: w.updatedAt,
   };

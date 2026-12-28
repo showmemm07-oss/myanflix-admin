@@ -3,7 +3,8 @@
 import { format } from "date-fns";
 import Image from "next/image";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ArrowUpRight, Check, Eye, ImageIcon, Loader2, Smartphone, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, Eye, ImageIcon, Loader2, Smartphone, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BankMatchBadge } from "@/components/shared/BankMatchBadge";
 import { RiskBadge } from "@/components/shared/RiskBadge";
@@ -16,7 +17,7 @@ import { toWithdrawalVerification, viewMatchStatus, viewRiskLevel, viewRiskReaso
 import { formatLocalPhone } from "@/lib/phone";
 import { matchesUserSearch } from "@/lib/user-search";
 import type { TranslationShape } from "@/lib/i18n/translations";
-import { payoutControlsSettlement, type Withdrawal } from "@/types/withdrawal";
+import { codeResetWarning, payoutControlsSettlement, type Withdrawal } from "@/types/withdrawal";
 import type { PaymentAccount, PaymentAccountType } from "@/types/payment-account";
 
 export function getWithdrawalColumns({
@@ -162,9 +163,21 @@ export function getWithdrawalColumns({
       header: t.withdrawals.columns.status,
       cell: ({ row }) => {
         const withdrawal = row.original;
+        const newCodeAt = codeResetWarning(withdrawal);
         return (
           <div className="flex flex-col gap-1">
             <PaymentStatusBadge status={withdrawal.status} />
+            {/* A triangle, not StatusBadge's dot: beside "Pending" it would look like a second status. */}
+            {newCodeAt && (
+              <Badge
+                variant="outline"
+                className="h-[22px] gap-1 border-warning/25 bg-warning/15 px-2 text-[11px] font-semibold text-warning"
+                title={t.withdrawals.codeReset.warning(format(new Date(newCodeAt), "d MMM yyyy, HH:mm"))}
+              >
+                <AlertTriangle className="size-3" />
+                {t.withdrawals.codeReset.badge}
+              </Badge>
+            )}
             {withdrawal.payoutState && (
               <span className={withdrawal.payoutState === "RECEIPT_SAVED" ? "text-xs text-success" : "text-xs text-muted-foreground"}>
                 {t.withdrawals.payoutPreparation.states[withdrawal.payoutState]}

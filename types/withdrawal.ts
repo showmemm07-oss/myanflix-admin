@@ -71,6 +71,14 @@ export interface Withdrawal {
   hasBankScreenshot: boolean;
   /** The stored phone-captured bank transaction this payout is linked to (bank_transactions.id) — null until matched, or after an unlink. */
   bankTransactionId: string | null;
+  /** When the customer made a new withdrawal code after a staff reset, if this request came in the 7 days after that. */
+  newCodeAfterResetAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** `newCodeAfterResetAt` while staff can still stop the money, else null. */
+export function codeResetWarning(withdrawal: Withdrawal): string | null {
+  const finished = withdrawal.status === "REJECTED" || Boolean(withdrawal.transferTransactionCode);
+  return finished ? null : withdrawal.newCodeAfterResetAt;
 }

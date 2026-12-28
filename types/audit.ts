@@ -182,6 +182,8 @@ export const AUDIT_ACTIONS = [
   "user.status_change",
   "user.role_change",
   "user.wallet_adjust",
+  "user.withdrawal_code_reset",
+  "user.withdrawal_code_request_close",
   "user.password_reset",
   "user.account_delete",
   // STAFF

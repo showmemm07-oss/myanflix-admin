@@ -28,7 +28,7 @@ export const PERMISSION_CATALOGUE = [
   { key: "MEDIA", actions: ["VIEW", "UPLOAD", "DELETE"] },
   { key: "CATEGORIES", actions: ["VIEW", "CREATE", "EDIT", "DELETE"] },
   { key: "ACTORS", actions: ["VIEW", "CREATE", "EDIT", "DELETE"] },
-  { key: "USERS", actions: ["VIEW", "EDIT", "SUSPEND", "WALLET_ADJUST"] },
+  { key: "USERS", actions: ["VIEW", "EDIT", "SUSPEND", "WALLET_ADJUST", "WITHDRAWAL_CODE_RESET"] },
   { key: "STAFF", actions: ["VIEW", "CREATE", "EDIT", "DELETE"] },
   { key: "ROLES", actions: ["VIEW", "CREATE", "EDIT", "DELETE"] },
   // BANK_EVIDENCE gates the bank-notification screenshot: it shows the

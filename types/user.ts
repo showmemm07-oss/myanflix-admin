@@ -9,6 +9,32 @@ export type UserRole = "SUPER_ADMIN" | "ADMIN" | "USER" | "CONTENT_UPLOADER";
  */
 export type UserStatus = "ACTIVE" | "SUSPENDED" | "BANNED" | "CLOSED";
 
+/** A customer who forgot their withdrawal code, asked for a new one and still waits. */
+export interface WithdrawalCodeRequest {
+  id: string;
+  /** How to reach them, as the customer typed it. Nobody checked it. */
+  contact: string | null;
+  createdAt: string;
+  user: {
+    id: string;
+    username: string;
+    displayName: string | null;
+    phone: string | null;
+    email: string | null;
+  };
+}
+
+/** What staff may know about a customer's withdrawal code — never the code itself. */
+export interface WithdrawalCodeStatus {
+  hasCode: boolean;
+  setAt: string | null;
+  /** End of the 15-minute lock after 5 wrong tries; null when not locked. */
+  lockedUntil: string | null;
+  /** Staff removed the code then, and the customer has not made a new one yet. */
+  removedByStaffAt: string | null;
+  request: Pick<WithdrawalCodeRequest, "id" | "createdAt" | "contact"> | null;
+}
+
 export interface AppUser {
   id: string;
   /**

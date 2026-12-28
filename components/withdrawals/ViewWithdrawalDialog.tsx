@@ -1,6 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
+import { AlertTriangle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +13,7 @@ import { PaymentStatusBadge } from "@/components/shared/PaymentStatusBadge";
 import { formatKyat } from "@/lib/currency";
 import { formatLocalPhone } from "@/lib/phone";
 import { useLanguage } from "@/lib/context/language-context";
-import type { Withdrawal } from "@/types/withdrawal";
+import { codeResetWarning, type Withdrawal } from "@/types/withdrawal";
 import type { PaymentAccount } from "@/types/payment-account";
 import { KBZPAY_ACCOUNT, PayoutPreparation } from "./PayoutPreparation";
 
@@ -39,6 +40,7 @@ export function ViewWithdrawalDialog({
   canViewPayoutReceipt?: boolean;
 }) {
   const { t } = useLanguage();
+  const newCodeAt = withdrawal && codeResetWarning(withdrawal);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -48,6 +50,13 @@ export function ViewWithdrawalDialog({
               <DialogTitle>{t.withdrawals.viewDialog.title}</DialogTitle>
               <DialogDescription>{t.withdrawals.viewDialog.description}</DialogDescription>
             </DialogHeader>
+
+            {newCodeAt && (
+              <div className="flex items-start gap-2 rounded-lg border border-warning/25 bg-warning/10 px-2.5 py-2 text-xs text-warning">
+                <AlertTriangle className="size-3.5 shrink-0 translate-y-0.5" />
+                <span>{t.withdrawals.codeReset.warning(format(new Date(newCodeAt), "d MMM yyyy, HH:mm"))}</span>
+              </div>
+            )}
 
             <div>
               <p className="text-xs font-medium text-muted-foreground">{t.withdrawals.viewDialog.withdrawalAccountHeading}</p>

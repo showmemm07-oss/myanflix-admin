@@ -18,6 +18,7 @@ import {
   
   Gauge,
   HandCoins,
+  KeyRound,
   LayoutDashboard,
   Medal,
   Megaphone,
@@ -280,6 +281,14 @@ export const navItems: NavItem[] = [
         href: "/users",
         icon: Users,
         permission: "USERS.VIEW",
+      },
+      {
+        // Customers who forgot their withdrawal code and ask for a new one.
+        // The sidebar shows how many wait.
+        labelKey: "codeRequests",
+        href: "/users/code-requests",
+        icon: KeyRound,
+        permission: "USERS.WITHDRAWAL_CODE_RESET",
       },
       {
         // The relationship graph is built from the same admin user reads.

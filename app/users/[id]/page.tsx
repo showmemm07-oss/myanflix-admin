@@ -31,6 +31,7 @@ import { LevelBadge } from "@/components/levels/LevelBadge";
 import { AdjustBalanceDialog } from "@/components/users/AdjustBalanceDialog";
 import { EditRoleDialog } from "@/components/users/EditRoleDialog";
 import { WalletAdjustmentsSection } from "@/components/users/WalletAdjustmentsSection";
+import { WithdrawalCodeCard } from "@/components/users/WithdrawalCodeCard";
 import { UserRelationshipsCard } from "@/components/users/UserRelationshipsCard";
 import { UserDepositsSection } from "@/components/users/UserDepositsSection";
 import { UserWithdrawalsSection } from "@/components/users/UserWithdrawalsSection";
@@ -175,6 +176,9 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
   const isClosed = currentStatus === "CLOSED";
   // The adjustment history stays visible on a closed account; only the button goes.
   const showAdjustBalance = canAdjustWallet && !isClosed;
+  // The backend refuses staff accounts and your own.
+  const showWithdrawalCode =
+    can("USERS.WITHDRAWAL_CODE_RESET") && user.role === "USER" && !isOwnProfile && !isClosed;
 
   // Finance summary, computed from the fetched source documents. Total
   // deposited comes server-computed on the user; withdrawn/pending/rejected
@@ -480,6 +484,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ id: stri
                 />
               </>
             )}
+            {showWithdrawalCode && <WithdrawalCodeCard user={user} />}
           </div>
           {finance && finance.total > finance.shown && (
             <p className="mt-2 text-xs text-muted-foreground">

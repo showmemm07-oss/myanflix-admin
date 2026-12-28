@@ -56,6 +56,7 @@ export interface WithdrawalCreatedEvent {
   /** Only sent for bank-transfer account types. */
   bankName: string | null;
   status: Withdrawal["status"];
+  newCodeAfterResetAt?: string | null;
   createdAt: string;
 }
 
@@ -135,6 +136,7 @@ export function withdrawalFromCreatedEvent(event: WithdrawalCreatedEvent): Withd
     riskReasons: [],
     hasBankScreenshot: false,
     bankTransactionId: null,
+    newCodeAfterResetAt: event.newCodeAfterResetAt ?? null,
     createdAt: event.createdAt,
     updatedAt: event.createdAt,
   };

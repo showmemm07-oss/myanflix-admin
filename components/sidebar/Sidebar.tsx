@@ -10,6 +10,7 @@ import {
   Clapperboard,
   LogOut,
 } from "lucide-react";
+import { useCodeRequestCount } from "@/hooks/use-code-requests";
 import { filterNavByPermission, navItems, type NavItem } from "@/lib/nav-config";
 import { useRole } from "@/lib/context/role-context";
 import { useSidebar } from "@/lib/context/sidebar-context";
@@ -111,6 +112,22 @@ function containsActive(item: NavItem, pathname: string) {
 
 const hasKids = (item: NavItem) => Boolean(item.children?.length);
 
+/** How many things wait for staff behind a row; nothing when none do. */
+function NavCount({ count, className }: { count: number; className?: string }) {
+  if (count === 0) return null;
+  return (
+    <span
+      className={cn(
+        "grid min-h-4.5 min-w-4.5 shrink-0 place-items-center rounded-md px-1",
+        "bg-[var(--primary-solid)] text-[10px] font-bold tabular-nums text-primary-foreground",
+        className,
+      )}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -119,6 +136,11 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const { t } = useLanguage();
   const isCollapsed = !mobile && collapsed;
   const items = filterNavByPermission(navItems, can);
+  const codeRequests = useCodeRequestCount();
+  const waitingIn = (item: NavItem): number =>
+    item.labelKey === "codeRequests"
+      ? codeRequests
+      : (item.children ?? []).reduce((sum, child) => sum + waitingIn(child), 0);
 
   // Only the group holding the current route starts open: ~20 rows become 8
   // plus one group's children. User toggles win from then on, so a group never
@@ -142,7 +164,7 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const marker = <span className="sidebar-marker" aria-hidden="true" />;
 
   return (
-    <div className="group/rail relative flex h-full flex-col bg-sidebar text-sidebar-foreground">
+    <div className="group/rail relative flex h-full w-full flex-col bg-sidebar text-sidebar-foreground">
       {/* Header. The bottom rule is kept so the rail's and the navbar's
           bottom edges read as one continuous line across the app. */}
       <div
@@ -291,8 +313,9 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                           <span className="sidebar-label-in flex-1 truncate text-left">
                             {t.nav[item.labelKey]}
                           </span>
-                          {/* The only trailing element in the list; a group
-                            parent's chevron is its sole tell. */}
+                          {/* An open group shows it on the child's own row. */}
+                          {!open && <NavCount count={waitingIn(item)} />}
+                          {/* A group parent's chevron is its sole tell. */}
                           <ChevronDown
                             className={cn(
                               "size-3.5 shrink-0 text-sidebar-foreground/45 transition-transform duration-[180ms]",
@@ -371,9 +394,10 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                                         : "text-sidebar-foreground/48 group-hover/row:text-sidebar-foreground/73",
                                     )}
                                   />
-                                  <span className="truncate">
+                                  <span className="flex-1 truncate">
                                     {t.nav[child.labelKey]}
                                   </span>
+                                  <NavCount count={waitingIn(child)} />
                                 </Link>
                               </li>
                             );
@@ -408,6 +432,10 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                         ? "text-primary"
                         : "text-sidebar-foreground/60 group-hover/row:text-sidebar-foreground/85",
                     )}
+                  />
+                  <NavCount
+                    count={waitingIn(item)}
+                    className="absolute -right-1 -top-1"
                   />
                 </Link>
               );
@@ -468,9 +496,10 @@ export function Sidebar({ mobile = false }: { mobile?: boolean }) {
                                         : "text-popover-foreground/55",
                                     )}
                                   />
-                                  <span className="truncate">
+                                  <span className="flex-1 truncate">
                                     {t.nav[child.labelKey]}
                                   </span>
+                                  <NavCount count={waitingIn(child)} />
                                 </Link>
                               </li>
                             );

@@ -8,6 +8,8 @@ import type {
   AuthenticatedProfile,
   UserRole,
   UserStatus,
+  WithdrawalCodeRequest,
+  WithdrawalCodeStatus,
 } from "@/types/user";
 import { ROLE_LABELS } from "@/types/user";
 import type {
@@ -145,5 +147,27 @@ export const userService = {
     return apiClient.get<PaginatedResponse<WalletAdjustment>>(`/users/${userId}/wallet-adjustments`, {
       params: pagination,
     });
+  },
+
+  /** Whether the customer has a withdrawal code. Needs USERS.WITHDRAWAL_CODE_RESET, like the requests below. */
+  getWithdrawalCodeStatus(userId: string): Promise<WithdrawalCodeStatus> {
+    return apiClient.get<WithdrawalCodeStatus>(`/users/${userId}/withdrawal-code`);
+  },
+
+  /** Customers who forgot their code, asked for a new one and still wait, longest first. */
+  getWithdrawalCodeRequests(pagination: PaginationParams = {}): Promise<PaginatedResponse<WithdrawalCodeRequest>> {
+    return apiClient.get<PaginatedResponse<WithdrawalCodeRequest>>("/withdrawal-code-requests", {
+      params: pagination,
+    });
+  },
+
+  /** The old code goes and the customer makes a new one. `reason` is for the audit log only. */
+  acceptWithdrawalCodeRequest(id: string, reason: string): Promise<void> {
+    return apiClient.post<void>(`/withdrawal-code-requests/${id}/accept`, { reason });
+  },
+
+  /** The code stays as it is, and the customer is told. */
+  rejectWithdrawalCodeRequest(id: string): Promise<void> {
+    return apiClient.post<void>(`/withdrawal-code-requests/${id}/reject`);
   },
 };

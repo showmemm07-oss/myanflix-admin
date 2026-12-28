@@ -69,6 +69,7 @@ const en = {
     paymentAccounts: "Payment Accounts",
     limits: "Limits",
     users: "Users",
+    codeRequests: "Code Requests",
     userRelationships: "User Relationships",
     peakUsers: "Peak Users",
     userLevels: "Membership Levels",
@@ -1691,6 +1692,64 @@ const en = {
         "No user profile carries this number and no withdrawal was ever sent to it. Check the digits and try again.",
     },
   },
+  withdrawalCode: {
+    cardTitle: "Withdrawal code",
+    set: "Set",
+    notSet: "Not set",
+    asked: (date: string) => `Asked for a new code ${date}`,
+    removed: (date: string) => `Removed ${date}`,
+    locked: (time: string) => `Locked until ${time}`,
+    loadError: "Couldn't load",
+  },
+  codeRequests: {
+    title: "Code Requests",
+    description:
+      "These customers forgot their withdrawal code. Check that it is really them, then accept or reject the request.",
+    loadError: "We couldn't load the code requests.",
+    empty: {
+      title: "No open requests",
+      description:
+        "When a customer forgets their code and asks for a new one, it shows up here.",
+    },
+    columns: {
+      contact: "How to reach them",
+      asked: "Asked on",
+      open: "Open customer",
+    },
+    accept: {
+      button: "Accept",
+      title: "Accept this request?",
+      description: (name: string) =>
+        `This removes ${name}'s old withdrawal code. Then they can make a new one.`,
+      doneToast: "Request accepted",
+      doneDescription: (name: string) =>
+        `${name} can make a new withdrawal code now.`,
+    },
+    reject: {
+      button: "Reject",
+      title: "Reject this request?",
+      description: (name: string) =>
+        `${name}'s withdrawal code stays the same. They get a notification, and they can ask again.`,
+      doneToast: "Request rejected",
+      doneDescription: (name: string) =>
+        `${name}'s withdrawal code is still the same.`,
+    },
+    check: {
+      askedAt: (date: string) => `The customer asked on ${date}.`,
+      askedContact: (contact: string) => `How to reach them: ${contact}`,
+      title: "First check that this is really the customer",
+      call: (phone: string) =>
+        `Call the phone number on the account: ${phone}.`,
+      receipt:
+        "Ask for a screenshot of their last deposit from their KBZPay app. Compare the Txn ID with the deposit on the customer's page.",
+      contact:
+        "The contact above proves nothing. Anyone signed in to the account can write it.",
+      weak: "Amounts and dates are not enough. Anyone signed in to the account can see them.",
+      reasonLabel: "How did you check that it is the customer?",
+      reasonNote:
+        "Saved in the audit log. The customer gets a notification without this text.",
+    },
+  },
   walletAdjustments: {
     adjustButton: "Adjust balance",
     dialog: {
@@ -2101,6 +2160,11 @@ const en = {
       status: "Status",
       actions: "Actions",
       transferAccount: "Our Transfer Account",
+    },
+    codeReset: {
+      badge: "Code was reset",
+      warning: (date: string) =>
+        `This customer made a new withdrawal code on ${date}, after staff reset the old one. Check that it is really the customer before you send money.`,
     },
     viewDialog: {
       title: "Withdrawal request",
@@ -4995,6 +5059,9 @@ const en = {
       "user.status_change": "User status changed",
       "user.role_change": "User role changed",
       "user.wallet_adjust": "User wallet adjusted",
+      "user.withdrawal_code_reset": "User withdrawal code request accepted",
+      "user.withdrawal_code_request_close":
+        "User withdrawal code request rejected",
       "user.password_reset": "User reset own password",
       "user.account_delete": "User deleted own account",
       "staff.create": "Staff account created",
@@ -5512,6 +5579,7 @@ const mm = {
     paymentAccounts: "ငွေပေးချေမှုအကောင့်များ",
     limits: "ကန့်သတ်ချက်များ",
     users: "အသုံးပြုသူများ",
+    codeRequests: "ကုဒ် တောင်းဆိုချက်",
     userRelationships: "အသုံးပြုသူ ဆက်နွှယ်မှုများ",
     peakUsers: "တစ်ပြိုင်နက် အသုံးပြုသူအများဆုံး",
     userLevels: "အသင်းဝင်အဆင့်များ",
@@ -7097,6 +7165,64 @@ const mm = {
         "ဤနံပါတ်ကို မည်သည့်ပရိုဖိုင်တွင်မျှ မတွေ့ရသလို ယင်းသို့ ငွေထုတ်ခဲ့သည့် မှတ်တမ်းလည်း မရှိပါ။ ဂဏန်းများ မှန်မမှန် စစ်၍ ထပ်ကြိုးစားပါ။",
     },
   },
+  withdrawalCode: {
+    cardTitle: "ငွေထုတ်ကုဒ်",
+    set: "သတ်မှတ်ပြီး",
+    notSet: "မသတ်မှတ်ရသေး",
+    asked: (date: string) => `${date} တွင် တောင်းဆိုထားသည်`,
+    removed: (date: string) => `${date} တွင် ဖယ်ရှားထားသည်`,
+    locked: (time: string) => `${time} အထိ ပိတ်ထားသည်`,
+    loadError: "ဖွင့်၍မရပါ",
+  },
+  codeRequests: {
+    title: "ကုဒ် တောင်းဆိုချက်များ",
+    description:
+      "ဤအသုံးပြုသူများသည် ငွေထုတ်ကုဒ် မေ့နေကြပါသည်။ အသုံးပြုသူ အစစ်အမှန် ဖြစ်ကြောင်း စစ်ဆေးပြီးမှ တောင်းဆိုချက်ကို လက်ခံပါ သို့မဟုတ် ငြင်းပယ်ပါ။",
+    loadError: "ကုဒ် တောင်းဆိုချက်များ ဖွင့်၍မရပါ။",
+    empty: {
+      title: "တောင်းဆိုချက် မရှိပါ",
+      description:
+        "အသုံးပြုသူက ကုဒ် မေ့သွား၍ ကုဒ်အသစ် တောင်းဆိုသည့်အခါ ဤနေရာတွင် ပေါ်လာပါမည်။",
+    },
+    columns: {
+      contact: "ဆက်သွယ်ရန်",
+      asked: "တောင်းဆိုသည့်နေ့",
+      open: "အသုံးပြုသူကို ဖွင့်မည်",
+    },
+    accept: {
+      button: "လက်ခံမည်",
+      title: "ဤတောင်းဆိုချက်ကို လက်ခံမလား?",
+      description: (name: string) =>
+        `${name} ၏ ငွေထုတ်ကုဒ်ဟောင်းကို ဖယ်ရှားပါမည်။ ထို့နောက် အသုံးပြုသူက ကုဒ်အသစ် ဖန်တီးနိုင်ပါမည်။`,
+      doneToast: "တောင်းဆိုချက် လက်ခံပြီးပါပြီ",
+      doneDescription: (name: string) =>
+        `${name} သည် ငွေထုတ်ကုဒ်အသစ် ဖန်တီးနိုင်ပါပြီ။`,
+    },
+    reject: {
+      button: "ငြင်းပယ်မည်",
+      title: "ဤတောင်းဆိုချက်ကို ငြင်းပယ်မလား?",
+      description: (name: string) =>
+        `${name} ၏ ငွေထုတ်ကုဒ်ကို မပြောင်းလဲပါ။ အသုံးပြုသူထံ အသိပေးပါမည်။ ထပ်မံ တောင်းဆိုနိုင်ပါသည်။`,
+      doneToast: "တောင်းဆိုချက် ငြင်းပယ်ပြီးပါပြီ",
+      doneDescription: (name: string) =>
+        `${name} ၏ ငွေထုတ်ကုဒ်ကို မပြောင်းလဲပါ။`,
+    },
+    check: {
+      askedAt: (date: string) => `အသုံးပြုသူက ${date} တွင် တောင်းဆိုထားသည်။`,
+      askedContact: (contact: string) => `ဆက်သွယ်ရန်: ${contact}`,
+      title: "အသုံးပြုသူ အစစ်အမှန် ဖြစ်ကြောင်း အရင်စစ်ဆေးပါ",
+      call: (phone: string) =>
+        `ဤအကောင့်ရှိ ဖုန်းနံပါတ် ${phone} သို့ ခေါ်ဆိုပါ။`,
+      receipt:
+        "နောက်ဆုံး ငွေသွင်းမှု၏ screenshot ကို ၎င်း၏ KBZPay အက်ပ်မှ တောင်းပါ။ အသုံးပြုသူ၏ စာမျက်နှာရှိ ငွေသွင်းမှု၏ Txn ID နှင့် တိုက်စစ်ပါ။",
+      contact:
+        "အထက်ပါ ဆက်သွယ်ရန် အချက်အလက်သည် သက်သေ မဟုတ်ပါ။ အကောင့်ထဲ ဝင်ထားသူတိုင်း ရေးနိုင်ပါသည်။",
+      weak: "ပမာဏနှင့် ရက်စွဲ သိရုံဖြင့် မလုံလောက်ပါ။ အကောင့်ထဲ ဝင်ထားသူတိုင်း မြင်နိုင်ပါသည်။",
+      reasonLabel: "အသုံးပြုသူ အစစ်အမှန် ဖြစ်ကြောင်း မည်သို့ စစ်ဆေးခဲ့သလဲ?",
+      reasonNote:
+        "လုပ်ဆောင်မှုမှတ်တမ်းတွင် သိမ်းပါမည်။ အသုံးပြုသူထံ ဤစာမပါဘဲ အသိပေးပါမည်။",
+    },
+  },
   walletAdjustments: {
     adjustButton: "လက်ကျန်ငွေ ညှိမည်",
     dialog: {
@@ -7517,6 +7643,11 @@ const mm = {
       status: "အခြေအနေ",
       actions: "လုပ်ဆောင်ချက်များ",
       transferAccount: "ကုမ္ပဏီ၏ ငွေလွှဲအကောင့်",
+    },
+    codeReset: {
+      badge: "ကုဒ် ဖယ်ရှားခဲ့သည်",
+      warning: (date: string) =>
+        `ဝန်ထမ်းက ကုဒ်ဟောင်းကို ဖယ်ရှားပြီးနောက် ဤအသုံးပြုသူသည် ${date} တွင် ငွေထုတ်ကုဒ်အသစ် ဖန်တီးခဲ့သည်။ ငွေမလွှဲမီ အသုံးပြုသူ အစစ်အမှန် ဖြစ်ကြောင်း စစ်ဆေးပါ။`,
     },
     viewDialog: {
       title: "ငွေထုတ်တောင်းဆိုချက်",
@@ -10363,6 +10494,10 @@ const mm = {
       "user.status_change": "အသုံးပြုသူ အခြေအနေ ပြောင်းသည်",
       "user.role_change": "အသုံးပြုသူ ရာထူး ပြောင်းသည်",
       "user.wallet_adjust": "အသုံးပြုသူ ပိုက်ဆံအိတ် ပြင်ဆင်သည်",
+      "user.withdrawal_code_reset":
+        "အသုံးပြုသူ ငွေထုတ်ကုဒ် တောင်းဆိုချက် လက်ခံသည်",
+      "user.withdrawal_code_request_close":
+        "အသုံးပြုသူ ငွေထုတ်ကုဒ် တောင်းဆိုချက် ငြင်းပယ်သည်",
       "user.password_reset": "အသုံးပြုသူ မိမိစကားဝှက် ပြန်သတ်မှတ်သည်",
       "user.account_delete": "အသုံးပြုသူ မိမိအကောင့် ဖျက်သည်",
       "staff.create": "ဝန်ထမ်းအကောင့် ဖန်တီးသည်",
