@@ -12,7 +12,6 @@ import { BulkUploadProvider } from "@/lib/context/bulk-upload-context";
 import { SeriesFolderUploadProvider } from "@/lib/context/series-folder-upload-context";
 import { AppShell } from "@/components/layout/AppShell";
 import { GlobalUploadIndicator } from "@/components/uploads/GlobalUploadIndicator";
-import { AdminDepositNotifications } from "@/components/deposits/AdminDepositNotifications";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -70,7 +69,6 @@ export default function RootLayout({
                       <SeriesFolderUploadProvider>
                         <AppShell>{children}</AppShell>
                         <GlobalUploadIndicator />
-                        <AdminDepositNotifications />
                       </SeriesFolderUploadProvider>
                     </BulkUploadProvider>
                   </UploadProvider>

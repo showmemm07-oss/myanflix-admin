@@ -32,7 +32,7 @@ import { getSocket, onResync } from "@/lib/socket";
 import { depositService, type DepositQuery } from "@/services/api/depositService";
 import { paymentAccountService } from "@/services/api/paymentAccountService";
 import { formatKyat } from "@/lib/currency";
-import { DEPOSIT_NOTIFICATION_PARAM } from "@/lib/deposit-notification-link";
+import { linkedRequestId } from "@/lib/pending-requests";
 import { toDepositVerification, viewMatchStatus } from "@/lib/bank-verification";
 import {
   depositFromCreatedEvent,
@@ -74,19 +74,15 @@ function DepositsRoute() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const startPending = searchParams.get("status") === "pending";
-  const depositParam = searchParams.get(DEPOSIT_NOTIFICATION_PARAM);
-  const notificationDepositId = depositParam && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(depositParam)
-    ? depositParam
-    : null;
 
   return (
     <DepositsQueue
       key={startPending ? "pending" : "default"}
       startPending={startPending}
-      notificationDepositId={notificationDepositId}
+      notificationDepositId={linkedRequestId(searchParams, "deposit")}
       closeNotification={() => {
         const params = new URLSearchParams(searchParams);
-        params.delete(DEPOSIT_NOTIFICATION_PARAM);
+        params.delete("deposit");
         router.replace(params.size ? `/deposits?${params}` : "/deposits", { scroll: false });
       }}
     />
@@ -264,9 +260,9 @@ function DepositsQueue({ startPending, notificationDepositId, closeNotification 
       // The payload carries the create-time flags (duplicate reference,
       // velocity…); the factory copies them instead of hard-coding nulls.
       const incoming = depositFromCreatedEvent(event);
-      // Toasting here too would double up with AdminDepositNotifications,
-      // mounted app-wide in app/layout.tsx — this listener only keeps the
-      // visible table current in real time while this page is open.
+      // Toasting here too would double up with AdminNotifications, which is
+      // in the navbar of every page — this listener only keeps the visible
+      // table current in real time while this page is open.
       updateRows((rows) => (rows.some((row) => row.id === incoming.id) ? rows : [incoming, ...rows]));
     };
 

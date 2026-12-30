@@ -1,24 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowRight, Bell, ChevronRight, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Bell, ChevronRight, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useAdminNotifications } from "@/hooks/use-admin-notifications";
 import { useLanguage } from "@/lib/context/language-context";
 import { formatKyat } from "@/lib/currency";
-import { depositNotificationHref, PENDING_DEPOSITS_HREF } from "@/lib/deposit-notification-link";
+import { pendingHref, requestHref, type PendingRequest } from "@/lib/pending-requests";
 import { useNow } from "@/lib/hooks/use-now";
 import { cn } from "@/lib/utils";
 
+/**
+ * The navbar bell. The navbar is on every page, so this is also the one place
+ * a new deposit or withdrawal pops up from — the Deposits and Withdrawals
+ * pages only add the row to their own table, to avoid a second pop-up.
+ */
 export function AdminNotifications() {
   const { t, language } = useLanguage();
-  const { items, count, refresh } = useAdminNotifications();
+  const router = useRouter();
+  const announce = useCallback(
+    (request: PendingRequest) => {
+      const isDeposit = request.kind === "deposit";
+      const copy = isDeposit ? t.deposits.notifications : t.withdrawals.notifications;
+      toast.info(copy.newRequestTitle, {
+        description: copy.newRequestDescription(request.userName, formatKyat(request.amount), request.method),
+        action: {
+          label: isDeposit ? t.navbar.openDeposit : t.navbar.openWithdrawal,
+          onClick: () => router.push(requestHref(request)),
+        },
+      });
+    },
+    [router, t],
+  );
+  const { items, depositCount, withdrawalCount, refresh } = useAdminNotifications(announce);
+  const count = depositCount + withdrawalCount;
   const [open, setOpen] = useState(false);
   const now = useNow();
   const relativeTime = new Intl.RelativeTimeFormat(language === "mm" ? "my" : "en", { style: "short" });
-  const summary = t.navbar.depositsAwaitingReview(count);
+  const summary = count > 0
+    ? t.navbar.requestsAwaitingReview(depositCount, withdrawalCount)
+    : t.navbar.nothingPendingRightNow;
 
   function timeLabel(createdAt: string) {
     const minutes = Math.max(0, Math.floor((now - Date.parse(createdAt)) / 60_000));
@@ -72,39 +97,52 @@ export function AdminNotifications() {
         ) : (
           <>
             <ul className="max-h-[min(24rem,48dvh)] overflow-y-auto px-2.5 pb-1.5">
-              {items.map((deposit, index) => (
-                <li key={deposit.id} className="border-b border-border last:border-b-0">
+              {items.map((request, index) => (
+                <li key={request.id} className="border-b border-border last:border-b-0">
                   <Link
-                    href={depositNotificationHref(deposit.id)}
+                    href={requestHref(request)}
                     onNavigate={() => setOpen(false)}
                     className={cn(
                       "grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:gap-2.5",
                       index === 0 && "bg-primary/12 shadow-[inset_3px_0_0_var(--primary)]",
                     )}
                   >
-                    <span className="grid size-8 place-items-center rounded-lg bg-success/12 text-success sm:size-9">
-                      <ArrowDownLeft aria-hidden="true" className="size-4" />
-                    </span>
+                    {request.kind === "deposit" ? (
+                      <span className="grid size-8 place-items-center rounded-lg bg-success/12 text-success sm:size-9">
+                        <ArrowDownLeft aria-hidden="true" className="size-4" />
+                      </span>
+                    ) : (
+                      <span className="grid size-8 place-items-center rounded-lg bg-outgoing/12 text-outgoing sm:size-9">
+                        <ArrowUpRight aria-hidden="true" className="size-4" />
+                      </span>
+                    )}
                     <span className="min-w-0">
-                      <span className="block break-words text-sm font-semibold leading-tight">{deposit.userName}</span>
+                      <span className="block break-words text-sm font-semibold leading-tight">{request.userName}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                        <span>{deposit.paymentMethod}</span>
+                        <span>{t.users.paymentHistory.kinds[request.kind]}</span>
                         <span aria-hidden="true">·</span>
-                        <time dateTime={deposit.createdAt}>
-                          {timeLabel(deposit.createdAt)}
+                        <span>{request.method}</span>
+                        <span aria-hidden="true">·</span>
+                        <time dateTime={request.createdAt}>
+                          {timeLabel(request.createdAt)}
                         </time>
                       </span>
                     </span>
-                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{formatKyat(deposit.amount)}</span>
+                    <span className="whitespace-nowrap text-sm font-semibold tabular-nums">{formatKyat(request.amount)}</span>
                     <ChevronRight aria-hidden="true" className="size-4 text-primary" />
                   </Link>
                 </li>
               ))}
             </ul>
-            <Link href={PENDING_DEPOSITS_HREF} onNavigate={() => setOpen(false)} className="flex min-h-11 items-center justify-between gap-2 border-t border-border bg-secondary/35 px-4 text-sm font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
-              {t.navbar.viewPendingDeposits}
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </Link>
+            {([
+              ["deposit", depositCount, t.navbar.viewPendingDeposits],
+              ["withdrawal", withdrawalCount, t.navbar.viewPendingWithdrawals],
+            ] as const).map(([kind, waiting, label]) => waiting > 0 && (
+              <Link key={kind} href={pendingHref(kind)} onNavigate={() => setOpen(false)} className="flex min-h-11 items-center justify-between gap-2 border-t border-border bg-secondary/35 px-4 text-sm font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
+                {label}
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </Link>
+            ))}
           </>
         )}
       </PopoverContent>

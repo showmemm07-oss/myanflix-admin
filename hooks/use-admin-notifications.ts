@@ -2,58 +2,108 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRole } from "@/lib/context/role-context";
-import { getSocket } from "@/lib/socket";
-import { depositService } from "@/services/api/depositService";
-import { depositFromCreatedEvent, type DepositCreatedEvent } from "@/lib/realtime-rows";
 import { useDebouncedCallback } from "@/lib/hooks/use-debounced-callback";
-import type { Deposit, DepositStatus } from "@/types/deposit";
+import { newestFirst, RequestNews, type PendingRequest } from "@/lib/pending-requests";
+import type { Permission } from "@/lib/permissions";
+import {
+  depositFromCreatedEvent,
+  withdrawalFromCreatedEvent,
+  type DepositCreatedEvent,
+  type WithdrawalCreatedEvent,
+} from "@/lib/realtime-rows";
+import { getSocket, onResync } from "@/lib/socket";
+import { depositService } from "@/services/api/depositService";
+import { withdrawalService } from "@/services/api/withdrawalService";
+import type { Deposit } from "@/types/deposit";
+import type { Withdrawal } from "@/types/withdrawal";
 
+/** Of each kind; the bell's number still counts all of them. */
 const MAX_ITEMS = 8;
 
-const EMPTY_QUEUE: { items: Deposit[]; total: number } = { items: [], total: 0 };
+interface Queue {
+  items: PendingRequest[];
+  total: number;
+}
 
-/**
- * The admin bell's real data source: deposits still awaiting review. Seeded
- * from the API on mount, then grows live via the same `deposit.created`
- * socket event AdminDepositNotifications already toasts from — this just
- * also keeps a persistent list instead of a toast-then-gone one.
- *
- * The list shows recent items and uses the full pending total for the badge.
- */
-export function useAdminNotifications() {
+const EMPTY_QUEUE: Queue = { items: [], total: 0 };
+
+/** Where the bell reads one kind of request; it follows the same permission as that kind's page. */
+interface Source<Created> {
+  permission: Permission;
+  createdEvent: string;
+  updatedEvent: string;
+  load: () => Promise<Queue>;
+  fromCreated: (event: Created) => PendingRequest;
+}
+
+const fromDeposit = ({ id, userName, amount, paymentMethod, createdAt }: Deposit): PendingRequest =>
+  ({ kind: "deposit", id, userName, amount, method: paymentMethod, createdAt });
+
+const fromWithdrawal = ({ id, userName, amount, accountType, createdAt }: Withdrawal): PendingRequest =>
+  ({ kind: "withdrawal", id, userName, amount, method: accountType, createdAt });
+
+const DEPOSITS: Source<DepositCreatedEvent> = {
+  permission: "DEPOSITS.VIEW",
+  createdEvent: "deposit.created",
+  updatedEvent: "deposit.updated",
+  load: async () => {
+    const { items, total } = await depositService.getAll({ status: "PENDING", limit: MAX_ITEMS });
+    return { items: items.map(fromDeposit), total };
+  },
+  fromCreated: (event) => fromDeposit(depositFromCreatedEvent(event)),
+};
+
+const WITHDRAWALS: Source<WithdrawalCreatedEvent> = {
+  permission: "WITHDRAWALS.VIEW",
+  createdEvent: "withdrawal.created",
+  updatedEvent: "withdrawal.updated",
+  load: async () => {
+    const { items, total } = await withdrawalService.getAll({ status: "PENDING", limit: MAX_ITEMS });
+    return { items: items.map(fromWithdrawal), total };
+  },
+  fromCreated: (event) => fromWithdrawal(withdrawalFromCreatedEvent(event)),
+};
+
+function usePendingRequests<Created>(source: Source<Created>, announce: (request: PendingRequest) => void) {
   const { can } = useRole();
-  // The bell lists pending deposits — the same read the Deposits page makes.
-  const canReviewDeposits = can("DEPOSITS.VIEW");
+  const allowed = can(source.permission);
   const [queue, setQueue] = useState(EMPTY_QUEUE);
   const requestVersion = useRef(0);
+  const news = useRef(new RequestNews());
 
   const refresh = useCallback(() => {
-    if (!canReviewDeposits) return;
+    if (!allowed) return;
     const version = ++requestVersion.current;
-    depositService
-      .getAll({ status: "PENDING", limit: MAX_ITEMS })
-      .then(({ items, total }) => {
-        if (version === requestVersion.current) setQueue({ items, total });
+    source
+      .load()
+      .then((loaded) => {
+        if (version !== requestVersion.current) return;
+        setQueue(loaded);
+        news.current.missedIn(loaded.items).forEach(announce);
       })
       .catch(() => {});
-  }, [canReviewDeposits]);
+  }, [allowed, source, announce]);
   const reconcile = useDebouncedCallback(refresh, 250);
 
   useEffect(() => {
-    if (!canReviewDeposits) return;
+    if (!allowed) return;
 
     refresh();
 
+    // A lost connection loses its live messages: read the list again after it.
+    const stopResync = onResync(reconcile);
     const socket = getSocket();
-    const handleCreated = (event: DepositCreatedEvent) => {
+    const handleCreated = (event: Created) => {
+      const request = source.fromCreated(event);
       requestVersion.current += 1;
-      setQueue((prev) => prev.items.some(({ id }) => id === event.id) ? prev : {
-        items: [depositFromCreatedEvent(event), ...prev.items].slice(0, MAX_ITEMS),
+      setQueue((prev) => prev.items.some(({ id }) => id === request.id) ? prev : {
+        items: [request, ...prev.items].slice(0, MAX_ITEMS),
         total: prev.total + 1,
       });
+      if (news.current.isNew(request)) announce(request);
       reconcile();
     };
-    const handleUpdated = ({ id, status }: { id: string; status: DepositStatus }) => {
+    const handleUpdated = ({ id, status }: { id: string; status: Deposit["status"] | Withdrawal["status"] }) => {
       if (status === "PENDING") return;
       requestVersion.current += 1;
       setQueue((prev) => {
@@ -63,18 +113,37 @@ export function useAdminNotifications() {
       reconcile();
     };
 
-    socket?.on("deposit.created", handleCreated);
-    socket?.on("deposit.updated", handleUpdated);
+    socket?.on(source.createdEvent, handleCreated);
+    socket?.on(source.updatedEvent, handleUpdated);
     return () => {
       requestVersion.current += 1;
-      socket?.off("deposit.created", handleCreated);
-      socket?.off("deposit.updated", handleUpdated);
+      stopResync();
+      socket?.off(source.createdEvent, handleCreated);
+      socket?.off(source.updatedEvent, handleUpdated);
     };
-  }, [canReviewDeposits, refresh, reconcile]);
+  }, [allowed, source, announce, refresh, reconcile]);
 
   // Filtered on read rather than cleared in the effect: if the permission is
   // revoked mid-session the bell empties immediately, without a second render
   // pass just to zero the list out.
-  const visible = canReviewDeposits ? queue : EMPTY_QUEUE;
-  return { items: visible.items, count: visible.total, refresh };
+  return { ...(allowed ? queue : EMPTY_QUEUE), refresh };
+}
+
+/**
+ * The admin bell's data: every deposit and withdrawal still waiting for
+ * staff. Seeded from the API, then kept current by the live messages.
+ * `announce` runs once for each request that arrives while the page is open.
+ */
+export function useAdminNotifications(announce: (request: PendingRequest) => void) {
+  const deposits = usePendingRequests(DEPOSITS, announce);
+  const withdrawals = usePendingRequests(WITHDRAWALS, announce);
+  return {
+    items: newestFirst([...deposits.items, ...withdrawals.items]),
+    depositCount: deposits.total,
+    withdrawalCount: withdrawals.total,
+    refresh: () => {
+      deposits.refresh();
+      withdrawals.refresh();
+    },
+  };
 }

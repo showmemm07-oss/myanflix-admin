@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpFromLine, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorState } from "@/components/shared/ErrorState";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { RequirePermission } from "@/components/shared/RequirePermission";
@@ -26,6 +29,7 @@ import { getSocket, onResync } from "@/lib/socket";
 import { withdrawalService, type WithdrawalQuery } from "@/services/api/withdrawalService";
 import { paymentAccountService } from "@/services/api/paymentAccountService";
 import { formatKyat } from "@/lib/currency";
+import { linkedRequestId } from "@/lib/pending-requests";
 import { toWithdrawalVerification, viewMatchStatus } from "@/lib/bank-verification";
 import {
   mergeWithdrawalVerification,
@@ -62,6 +66,33 @@ interface WithdrawalUpdatedEvent {
 }
 
 export default function WithdrawalsPage() {
+  return <Suspense fallback={null}><WithdrawalsRoute /></Suspense>;
+}
+
+function WithdrawalsRoute() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const startPending = searchParams.get("status") === "pending";
+
+  return (
+    <WithdrawalsQueue
+      key={startPending ? "pending" : "default"}
+      startPending={startPending}
+      notificationWithdrawalId={linkedRequestId(searchParams, "withdrawal")}
+      closeNotification={() => {
+        const params = new URLSearchParams(searchParams);
+        params.delete("withdrawal");
+        router.replace(params.size ? `/withdrawals?${params}` : "/withdrawals", { scroll: false });
+      }}
+    />
+  );
+}
+
+function WithdrawalsQueue({ startPending, notificationWithdrawalId, closeNotification }: {
+  startPending: boolean;
+  notificationWithdrawalId: string | null;
+  closeNotification: () => void;
+}) {
   const { can } = useRole();
   const canViewQueue = can("WITHDRAWALS.VIEW");
   const { t } = useLanguage();
@@ -69,11 +100,11 @@ export default function WithdrawalsPage() {
   const now = useNow();
 
   // Default to TODAY so the page opens on the current day's activity.
-  const [range, setRange] = useState(() => ({ from: todayStr(), to: todayStr() }));
+  const [range, setRange] = useState(() => startPending ? { from: "", to: "" } : { from: todayStr(), to: todayStr() });
   // The bank-verification axis and the money-status tabs — both SERVER
   // filters now (H-24), so they narrow the whole queue, not one loaded page.
   const [verification, setVerification] = useState<VerificationFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>(startPending ? "PENDING" : "ALL");
   const [page, setPage] = useState(1);
 
   // Server search over the payout account name/number and the user's
@@ -153,8 +184,25 @@ export default function WithdrawalsPage() {
   const total = data ? data.total + activeWithdrawals.length - data.items.length : 0;
 
   const [viewTarget, setViewTarget] = useState<Withdrawal | null>(null);
+  // A withdrawal opened from a notification may not be on the loaded page.
+  const { data: linkedWithdrawal, isLoading: loadingLinkedWithdrawal, refetch: refetchLinkedWithdrawal } = useAsyncData(async () => {
+    if (!notificationWithdrawalId || !canViewQueue) return null;
+    try {
+      return { id: notificationWithdrawalId, withdrawal: await withdrawalService.getOne(notificationWithdrawalId) };
+    } catch {
+      return { id: notificationWithdrawalId, withdrawal: null };
+    }
+  }, [notificationWithdrawalId, canViewQueue]);
+  const linked = linkedWithdrawal?.id === notificationWithdrawalId ? linkedWithdrawal : null;
+  const linkedWithdrawalFailed = linked !== null && !loadingLinkedWithdrawal && !linked.withdrawal;
   // The open window follows the list: a payout can be approved while it is open.
-  const viewed = activeWithdrawals.find((withdrawal) => withdrawal.id === viewTarget?.id) ?? viewTarget;
+  const viewedId = notificationWithdrawalId ?? viewTarget?.id;
+  const viewed = activeWithdrawals.find((withdrawal) => withdrawal.id === viewedId) ??
+    (notificationWithdrawalId ? linked?.withdrawal ?? null : viewTarget);
+  const closeView = () => {
+    setViewTarget(null);
+    if (notificationWithdrawalId) closeNotification();
+  };
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Withdrawal | null>(null);
   // The modal is keyed by id and re-reads the row from `activeWithdrawals`
@@ -204,6 +252,7 @@ export default function WithdrawalsPage() {
     const stopResync = onResync(() => {
       refetch();
       refetchStats();
+      if (notificationWithdrawalId) refetchLinkedWithdrawal();
     });
     const socket = getSocket();
     if (!socket) return stopResync;
@@ -228,6 +277,7 @@ export default function WithdrawalsPage() {
       // matcher / a review action in another session. Merged by id; a row
       // not on this page is simply ignored. The tab counts move with it.
       refetchStats();
+      if (event.id === notificationWithdrawalId) refetchLinkedWithdrawal();
       updateRows((rows) => rows.map((w) => (w.id === event.id ? mergeWithdrawalVerification(w, event) : w)));
     };
 
@@ -238,6 +288,7 @@ export default function WithdrawalsPage() {
       // this merge is a no-op there and only matters for cross-session sync.
       // A status change moves the cards, so the totals are re-read too.
       refetchStats();
+      if (event.id === notificationWithdrawalId) refetchLinkedWithdrawal();
       if (event.change === "transfer_account") refetch();
       updateRows((rows) =>
         rows.map((w) =>
@@ -273,7 +324,7 @@ export default function WithdrawalsPage() {
       socket.off("withdrawal.verification", handleVerification);
     };
 
-  }, [canViewQueue, verification, newRowFitsView, updateRows, refetch, refetchStats]);
+  }, [canViewQueue, verification, newRowFitsView, updateRows, refetch, refetchStats, notificationWithdrawalId, refetchLinkedWithdrawal]);
 
   const performApprove = async (withdrawal: Withdrawal, note?: string) => {
     setApprovingId(withdrawal.id);
@@ -444,10 +495,23 @@ export default function WithdrawalsPage() {
           </>
         )}
 
+        {notificationWithdrawalId && !viewed && (
+          <Dialog open onOpenChange={(open) => !open && closeView()}>
+            <DialogContent>
+              <DialogTitle>{t.navbar.openWithdrawal}</DialogTitle>
+              <DialogDescription>
+                {linkedWithdrawalFailed ? t.navbar.withdrawalOpenFailed : t.navbar.openingWithdrawal}
+              </DialogDescription>
+              {linkedWithdrawalFailed && (
+                <Button variant="outline" onClick={refetchLinkedWithdrawal}>{t.common.retry}</Button>
+              )}
+            </DialogContent>
+          </Dialog>
+        )}
         <ViewWithdrawalDialog
           withdrawal={viewed}
-          open={viewTarget !== null}
-          onOpenChange={(open) => !open && setViewTarget(null)}
+          open={viewed !== null}
+          onOpenChange={(open) => !open && closeView()}
           payoutAccounts={can("WITHDRAWALS.APPROVE") ? paymentAccounts ?? [] : undefined}
           canViewPayoutReceipt={can("WITHDRAWALS.BANK_EVIDENCE")}
         />

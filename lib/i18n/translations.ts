@@ -104,13 +104,21 @@ const en = {
     openNavigation: "Open navigation",
     mobileNavTitle: "Navigation",
     notifications: "Notifications",
-    depositsAwaitingReview: (count: number) => `${count} ${count === 1 ? "deposit" : "deposits"} awaiting review`,
+    requestsAwaitingReview: (deposits: number, withdrawals: number) =>
+      `${[
+        deposits > 0 && `${deposits} ${deposits === 1 ? "deposit" : "deposits"}`,
+        withdrawals > 0 && `${withdrawals} ${withdrawals === 1 ? "withdrawal" : "withdrawals"}`,
+      ].filter(Boolean).join(" and ")} awaiting review`,
     nothingPendingRightNow: "Nothing pending right now.",
     notificationJustNow: "Just now",
     viewPendingDeposits: "View pending deposits",
+    viewPendingWithdrawals: "View pending withdrawals",
     openDeposit: "Open deposit",
     openingDeposit: "Opening deposit…",
     depositOpenFailed: "This deposit could not be opened.",
+    openWithdrawal: "Open withdrawal",
+    openingWithdrawal: "Opening withdrawal…",
+    withdrawalOpenFailed: "This withdrawal could not be opened.",
     via: (method: string) => `via ${method}`,
     viewProfile: "View profile",
     changePassword: "Change password",
@@ -2112,6 +2120,14 @@ const en = {
     approvedDescription: (name: string) =>
       `${name}'s withdrawal is approved. The money was already held from their wallet when they asked, so nothing more is taken.`,
     approveFailedToast: "Failed to approve withdrawal",
+    notifications: {
+      newRequestTitle: "New withdrawal request",
+      newRequestDescription: (
+        username: string,
+        amount: string,
+        method: string,
+      ) => `${username} wants to withdraw ${amount} via ${method}.`,
+    },
     rejectDialog: {
       title: "Reject withdrawal",
       descriptionFor: (
@@ -5611,13 +5627,21 @@ const mm = {
     openNavigation: "မီနူး ဖွင့်မည်",
     mobileNavTitle: "မီနူး",
     notifications: "အကြောင်းကြားချက်များ",
-    depositsAwaitingReview: (count: number) => `စစ်ဆေးရန် ငွေသွင်းတောင်းဆိုချက် ${count} ခု ရှိပါသည်`,
-    nothingPendingRightNow: "စစ်ဆေးရန် ငွေသွင်းတောင်းဆိုချက် မရှိပါ။",
+    requestsAwaitingReview: (deposits: number, withdrawals: number) =>
+      `စစ်ဆေးရန် ${[
+        deposits > 0 && `ငွေသွင်း ${deposits} ခု`,
+        withdrawals > 0 && `ငွေထုတ် ${withdrawals} ခု`,
+      ].filter(Boolean).join("နှင့် ")} ရှိပါသည်`,
+    nothingPendingRightNow: "စစ်ဆေးရန် ငွေသွင်း၊ ငွေထုတ်တောင်းဆိုချက် မရှိပါ။",
     notificationJustNow: "အခုလေးတင်",
     viewPendingDeposits: "စစ်ဆေးရန် ငွေသွင်းများ ကြည့်မည်",
+    viewPendingWithdrawals: "စစ်ဆေးရန် ငွေထုတ်များ ကြည့်မည်",
     openDeposit: "ငွေသွင်းမှတ်တမ်း ကြည့်မည်",
     openingDeposit: "ငွေသွင်းမှတ်တမ်း ဖွင့်နေသည်…",
     depositOpenFailed: "ဤငွေသွင်းမှတ်တမ်း ဖွင့်၍မရပါ။",
+    openWithdrawal: "ငွေထုတ်မှတ်တမ်း ကြည့်မည်",
+    openingWithdrawal: "ငွေထုတ်မှတ်တမ်း ဖွင့်နေသည်…",
+    withdrawalOpenFailed: "ဤငွေထုတ်မှတ်တမ်း ဖွင့်၍မရပါ။",
     via: (method: string) => `${method} မှတစ်ဆင့်`,
     viewProfile: "ကိုယ်ရေးအချက်အလက် ကြည့်မည်",
     changePassword: "စကားဝှက် ပြောင်းမည်",
@@ -7595,6 +7619,14 @@ const mm = {
     approvedDescription: (name: string) =>
       `${name} ၏ ငွေထုတ်မှု အတည်ပြုပြီးပါပြီ။ တောင်းဆိုချိန်က ပိုက်ဆံအိတ်မှ ဖယ်ထားသည့်ငွေကို သုံးပါသည်။`,
     approveFailedToast: "ငွေထုတ်ကို အတည်ပြု၍မရပါ",
+    notifications: {
+      newRequestTitle: "ငွေထုတ်တောင်းဆိုချက်အသစ်",
+      newRequestDescription: (
+        username: string,
+        amount: string,
+        method: string,
+      ) => `${username} က ${method} ဖြင့် ${amount} ထုတ်ရန် တောင်းဆိုထားပါသည်။`,
+    },
     rejectDialog: {
       title: "ငွေထုတ် ငြင်းပယ်မည်",
       descriptionFor: (
