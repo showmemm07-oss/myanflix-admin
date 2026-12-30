@@ -112,6 +112,7 @@ function AuditLogContent() {
             columns={columns}
             data={rows}
             isLoading={isLoading}
+            loadingRowHeight={85}
             pageSize={PAGE_LIMIT}
             hideFooter
           />

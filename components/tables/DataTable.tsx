@@ -62,6 +62,12 @@ interface DataTableProps<TData, TValue> {
   toolbar?: ReactNode;
   pageSize?: number;
   isLoading?: boolean;
+  /**
+   * Height in pixels of a loading row, for a table whose real rows are
+   * taller than one line of text (a poster, a second line). Without it the
+   * table grows when the rows arrive and pushes the page down.
+   */
+  loadingRowHeight?: number;
   emptyState?: ReactNode;
   /** Extra classes per row — used to tint rows by category (e.g. transaction type). */
   rowClassName?: (row: TData) => string | undefined;
@@ -103,6 +109,7 @@ export function DataTable<TData, TValue>({
   hideFooter = false,
   manualPagination = false,
   isLoading = false,
+  loadingRowHeight,
   emptyState,
   rowClassName,
 }: DataTableProps<TData, TValue>) {
@@ -208,7 +215,7 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {isLoading ? (
               Array.from({ length: pageSize }).map((_, i) => (
-                <TableRow key={i}>
+                <TableRow key={i} style={{ height: loadingRowHeight }}>
                   {columns.map((_, j) => (
                     <TableCell key={j}>
                       <Skeleton className="h-5 w-full max-w-32 bg-secondary/60" />

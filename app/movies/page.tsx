@@ -248,6 +248,7 @@ export default function MoviesPage() {
             columns={columns}
             data={activeMovies}
             isLoading={isLoading}
+            loadingRowHeight={85}
             pageSize={PAGE_LIMIT}
             manualPagination
             searchValue={search}
