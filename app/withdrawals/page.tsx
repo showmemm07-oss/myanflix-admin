@@ -14,9 +14,9 @@ import { VerificationDetailsDialog } from "@/components/shared/VerificationDetai
 import { ApproveSuspiciousDialog } from "@/components/shared/ApproveSuspiciousDialog";
 import { DateRangeFilter, todayStr, type DateRangeValue } from "@/components/shared/DateRangeFilter";
 import { getWithdrawalColumns } from "@/components/withdrawals/columns";
-import { KBZPAY_ACCOUNT } from "@/components/withdrawals/PayoutPreparation";
 import { RejectWithdrawalDialog } from "@/components/withdrawals/RejectWithdrawalDialog";
 import { ViewWithdrawalDialog } from "@/components/withdrawals/ViewWithdrawalDialog";
+import { payoutWallet } from "@/lib/payout-wallet";
 import { useAsyncData } from "@/lib/hooks/use-async-data";
 import { useDebouncedCallback } from "@/lib/hooks/use-debounced-callback";
 import { useNow } from "@/lib/hooks/use-now";
@@ -106,7 +106,7 @@ export default function WithdrawalsPage() {
     };
   }, [range, statusFilter, verification, appliedSearch]);
 
-  const { data, isLoading, error, refetch } = useAsyncData(
+  const { data, isLoading, isInitialLoading, error, refetch } = useAsyncData(
     () => withdrawalService.getAll({ ...query, page, limit: PAGE_LIMIT }),
     [query, page]
   );
@@ -134,7 +134,7 @@ export default function WithdrawalsPage() {
   );
   const hasPendingPayout = activeWithdrawals.some((withdrawal) =>
     withdrawal.payoutState === "READY" || withdrawal.payoutState === "CHECKING" || withdrawal.payoutState === "QUEUED" ||
-    (withdrawal.status === "PENDING" && withdrawal.payoutState !== "RECEIPT_SAVED" && KBZPAY_ACCOUNT.test(withdrawal.accountType)));
+    (withdrawal.status === "PENDING" && withdrawal.payoutState !== "RECEIPT_SAVED" && payoutWallet(withdrawal.accountType)));
   useEffect(() => {
     if (!canViewQueue || !hasPendingPayout || isLoading) return;
     const timer = window.setInterval(() => {
@@ -153,6 +153,8 @@ export default function WithdrawalsPage() {
   const total = data ? data.total + activeWithdrawals.length - data.items.length : 0;
 
   const [viewTarget, setViewTarget] = useState<Withdrawal | null>(null);
+  // The open window follows the list: a payout can be approved while it is open.
+  const viewed = activeWithdrawals.find((withdrawal) => withdrawal.id === viewTarget?.id) ?? viewTarget;
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Withdrawal | null>(null);
   // The modal is keyed by id and re-reads the row from `activeWithdrawals`
@@ -218,7 +220,7 @@ export default function WithdrawalsPage() {
       const incoming = withdrawalFromCreatedEvent(event);
       // New requests are always PENDING, so prepending keeps the pending-
       // first ordering the initial fetch already established.
-      updateRows((rows) => [incoming, ...rows]);
+      updateRows((rows) => (rows.some((row) => row.id === incoming.id) ? rows : [incoming, ...rows]));
     };
 
     const handleVerification = (event: WithdrawalVerificationEvent) => {
@@ -426,7 +428,8 @@ export default function WithdrawalsPage() {
               <DataTable
                 columns={columns}
                 data={activeWithdrawals}
-                isLoading={isLoading}
+                getRowId={(withdrawal) => withdrawal.id}
+                isLoading={isInitialLoading}
                 pageSize={PAGE_LIMIT}
                 manualPagination
                 searchValue={search}
@@ -434,7 +437,7 @@ export default function WithdrawalsPage() {
                 searchPlaceholder={t.withdrawals.searchPlaceholder}
                 toolbar={tableToolbar}
               />
-              {!isLoading && (
+              {!isInitialLoading && (
                 <ServerPagination page={page} pageSize={PAGE_LIMIT} total={total} onPageChange={setPage} />
               )}
             </div>
@@ -442,7 +445,7 @@ export default function WithdrawalsPage() {
         )}
 
         <ViewWithdrawalDialog
-          withdrawal={viewTarget}
+          withdrawal={viewed}
           open={viewTarget !== null}
           onOpenChange={(open) => !open && setViewTarget(null)}
           payoutAccounts={can("WITHDRAWALS.APPROVE") ? paymentAccounts ?? [] : undefined}

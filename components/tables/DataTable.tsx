@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  type Cell,
   type ColumnDef,
   type ColumnFiltersState,
   type RowData,
@@ -41,6 +42,11 @@ declare module "@tanstack/react-table" {
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
+  /**
+   * The id of a row's record. With it, a form that is open inside a cell stays
+   * open when the list refreshes or a new row arrives.
+   */
+  getRowId?: (row: TData) => string;
   searchKey?: string;
   /**
    * Server-driven search. When `onSearchChange` is supplied the box becomes a
@@ -73,9 +79,20 @@ interface DataTableProps<TData, TValue> {
   manualPagination?: boolean;
 }
 
+/**
+ * Pages build their columns anew on every render. flexRender would take each
+ * cell for a new component and drop what is open inside it, so the cell's
+ * function is called from here instead.
+ */
+function LastingCell<TData, TValue>({ cell }: { cell: Cell<TData, TValue> }) {
+  const content = cell.column.columnDef.cell;
+  return typeof content === "function" ? content(cell.getContext()) : content;
+}
+
 export function DataTable<TData, TValue>({
   columns,
   data,
+  getRowId,
   searchKey,
   searchValue,
   onSearchChange,
@@ -96,6 +113,7 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
@@ -217,7 +235,7 @@ export function DataTable<TData, TValue>({
                       key={cell.id}
                       className={cn(cell.column.columnDef.meta?.align === "right" && "text-right")}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      {getRowId ? <LastingCell cell={cell} /> : flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>

@@ -11,9 +11,9 @@ import { RiskBadge } from "@/components/shared/RiskBadge";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { PaymentStatusBadge } from "@/components/shared/PaymentStatusBadge";
 import { TransferAccountCell } from "@/components/withdrawals/TransferAccountCell";
-import { KBZPAY_ACCOUNT } from "@/components/withdrawals/PayoutPreparation";
 import { formatSignedKyat } from "@/lib/currency";
 import { toWithdrawalVerification, viewMatchStatus, viewRiskLevel, viewRiskReasons } from "@/lib/bank-verification";
+import { payoutWallet } from "@/lib/payout-wallet";
 import { formatLocalPhone } from "@/lib/phone";
 import { matchesUserSearch } from "@/lib/user-search";
 import type { TranslationShape } from "@/lib/i18n/translations";
@@ -62,6 +62,8 @@ export function getWithdrawalColumns({
   now?: number;
 }): ColumnDef<Withdrawal>[] {
   const typeLogo = (accountType: string) => types.find((t) => t.value === accountType)?.logoUrl ?? null;
+  const payoutCopy = ({ accountType }: Withdrawal) =>
+    t.withdrawals.payoutPreparation(payoutWallet(accountType) ?? accountType);
   const clock = now ?? Date.now();
 
   const VerificationCell = ({ withdrawal, children }: { withdrawal: Withdrawal; children: React.ReactNode }) =>
@@ -180,7 +182,7 @@ export function getWithdrawalColumns({
             )}
             {withdrawal.payoutState && (
               <span className={withdrawal.payoutState === "RECEIPT_SAVED" ? "text-xs text-success" : "text-xs text-muted-foreground"}>
-                {t.withdrawals.payoutPreparation.states[withdrawal.payoutState]}
+                {payoutCopy(withdrawal).states[withdrawal.payoutState]}
               </span>
             )}
             {withdrawal.status === "REJECTED" && withdrawal.rejectionReason && (
@@ -209,7 +211,7 @@ export function getWithdrawalColumns({
         return (
           <div className="flex flex-col items-start gap-1">
             <button type="button" className="rounded-md text-left hover:bg-accent/50" onClick={() => onView(withdrawal)}>
-              <StatusBadge label={t.withdrawals.payoutPreparation.receiptVerified} tone="success" />
+              <StatusBadge label={payoutCopy(withdrawal).receiptVerified} tone="success" />
             </button>
             {status !== "UNVERIFIED" && bankMatch}
           </div>
@@ -244,10 +246,10 @@ export function getWithdrawalColumns({
             </Button>
             {withdrawal.status === "PENDING" && (
               <>
-                {canApprove && showPayoutPreparation && KBZPAY_ACCOUNT.test(withdrawal.accountType) && (
+                {canApprove && showPayoutPreparation && payoutWallet(withdrawal.accountType) && (
                   <Button size="sm" className="gap-1" disabled={isApproving} onClick={() => onView(withdrawal)}>
                     <Smartphone className="size-3.5" />
-                    {t.withdrawals.payoutPreparation.open}
+                    {payoutCopy(withdrawal).open}
                   </Button>
                 )}
                 {canApprove && canSettleManually && (

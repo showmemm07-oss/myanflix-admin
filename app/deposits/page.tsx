@@ -143,7 +143,7 @@ function DepositsQueue({ startPending, notificationDepositId, closeNotification 
     };
   }, [range, statusFilter, verification, appliedSearch]);
 
-  const { data, isLoading, error, refetch } = useAsyncData(
+  const { data, isLoading, isInitialLoading, error, refetch } = useAsyncData(
     () => depositService.getAll({ ...query, page, limit: PAGE_LIMIT }),
     [query, page]
   );
@@ -267,7 +267,7 @@ function DepositsQueue({ startPending, notificationDepositId, closeNotification 
       // Toasting here too would double up with AdminDepositNotifications,
       // mounted app-wide in app/layout.tsx — this listener only keeps the
       // visible table current in real time while this page is open.
-      updateRows((rows) => [incoming, ...rows]);
+      updateRows((rows) => (rows.some((row) => row.id === incoming.id) ? rows : [incoming, ...rows]));
     };
 
     const handleVerification = (event: DepositVerificationEvent) => {
@@ -522,7 +522,8 @@ function DepositsQueue({ startPending, notificationDepositId, closeNotification 
               <DataTable
                 columns={columns}
                 data={activeDeposits}
-                isLoading={isLoading}
+                getRowId={(deposit) => deposit.id}
+                isLoading={isInitialLoading}
                 pageSize={PAGE_LIMIT}
                 manualPagination
                 searchValue={search}
@@ -531,7 +532,7 @@ function DepositsQueue({ startPending, notificationDepositId, closeNotification 
                 searchActions={recordButton}
                 toolbar={tableToolbar}
               />
-              {!isLoading && (
+              {!isInitialLoading && (
                 <ServerPagination page={page} pageSize={PAGE_LIMIT} total={total} onPageChange={setPage} />
               )}
             </div>

@@ -6,18 +6,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BankScreenshot } from "@/components/shared/BankScreenshot";
 import { useLanguage } from "@/lib/context/language-context";
+import { payoutWallet } from "@/lib/payout-wallet";
 import { withdrawalService, type PayoutPreparation as Preparation } from "@/services/api/withdrawalService";
 import type { PaymentAccount } from "@/types/payment-account";
 
-export const KBZPAY_ACCOUNT = /^(?:kbz\s*pay|k\s*pay)$/i;
-
-function BankPayoutReview({ disabled, onConfirm, onMatch }: {
+function BankPayoutReview({ wallet, disabled, onConfirm, onMatch }: {
+  wallet: string;
   disabled: boolean;
   onConfirm: (reference: string) => void;
   onMatch: (txCode: string) => void;
 }) {
   const { t } = useLanguage();
-  const copy = t.withdrawals.payoutPreparation;
+  const copy = t.withdrawals.payoutPreparation(wallet);
   const inputId = useId();
   const [reference, setReference] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -49,14 +49,15 @@ function BankPayoutReview({ disabled, onConfirm, onMatch }: {
   );
 }
 
-export function PayoutPreparation({ withdrawalId, accounts, canViewReceipt, pending }: {
+export function PayoutPreparation({ wallet, withdrawalId, accounts, canViewReceipt, pending }: {
+  wallet: string;
   withdrawalId: string;
   accounts: PaymentAccount[];
   canViewReceipt: boolean;
   pending: boolean;
 }) {
   const { t } = useLanguage();
-  const copy = t.withdrawals.payoutPreparation;
+  const copy = t.withdrawals.payoutPreparation(wallet);
   const formId = useId();
   const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
   const [editedNotes, setNotes] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export function PayoutPreparation({ withdrawalId, accounts, canViewReceipt, pend
   const [message, setMessage] = useState("");
   const [showReceipt, setShowReceipt] = useState(false);
   const mutationVersion = useRef(0);
-  const selectable = accounts.filter(account => account.isActive && KBZPAY_ACCOUNT.test(account.type));
+  const selectable = accounts.filter(account => account.isActive && payoutWallet(account.type) === wallet);
   const accountId = selectedAccount ?? preparation?.paymentAccountId ?? "";
   const blocked = preparation?.state === "BLOCKED";
   const notes = editedNotes ?? (preparation?.notes || "Payment");
@@ -144,7 +145,7 @@ export function PayoutPreparation({ withdrawalId, accounts, canViewReceipt, pend
         </div>
       )}
       {pending && preparation?.state === "NEEDS_REVIEW" && preparation.attemptId && (
-        <BankPayoutReview key={preparation.attemptId} disabled={saving || statusUnavailable}
+        <BankPayoutReview key={preparation.attemptId} wallet={wallet} disabled={saving || statusUnavailable}
           onMatch={txCode => void updatePreparation(() =>
             withdrawalService.reconcilePayoutReceipt(withdrawalId, preparation.attemptId, txCode))}
           onConfirm={reference => void updatePreparation(() =>

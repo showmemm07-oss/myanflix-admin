@@ -15,7 +15,8 @@ import { formatLocalPhone } from "@/lib/phone";
 import { useLanguage } from "@/lib/context/language-context";
 import { codeResetWarning, type Withdrawal } from "@/types/withdrawal";
 import type { PaymentAccount } from "@/types/payment-account";
-import { KBZPAY_ACCOUNT, PayoutPreparation } from "./PayoutPreparation";
+import { payoutWallet } from "@/lib/payout-wallet";
+import { PayoutPreparation } from "./PayoutPreparation";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -41,6 +42,7 @@ export function ViewWithdrawalDialog({
 }) {
   const { t } = useLanguage();
   const newCodeAt = withdrawal && codeResetWarning(withdrawal);
+  const wallet = withdrawal && payoutWallet(withdrawal.accountType);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
@@ -69,8 +71,8 @@ export function ViewWithdrawalDialog({
               </div>
             </div>
 
-            {open && payoutAccounts && KBZPAY_ACCOUNT.test(withdrawal.accountType) && (
-              <PayoutPreparation key={withdrawal.id} withdrawalId={withdrawal.id} accounts={payoutAccounts}
+            {open && payoutAccounts && wallet && (
+              <PayoutPreparation key={withdrawal.id} wallet={wallet} withdrawalId={withdrawal.id} accounts={payoutAccounts}
                 canViewReceipt={canViewPayoutReceipt} pending={withdrawal.status === "PENDING"} />
             )}
 
